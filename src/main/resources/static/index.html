@@ -20,6 +20,13 @@
   .tab.on { display:flex; }
   .tab button { padding:12px 6px; font-size:15px; }
   #clicks button { padding:12px 6px; }
+  .hint { color:var(--mut); font-size:13px; line-height:1.4; }
+  #monmap { position:relative; margin:4px auto; }
+  .tab .mon { position:absolute; padding:0; border-radius:8px; border:2px solid var(--line); background:var(--btn);
+              font-size:22px; font-weight:700; line-height:1.1; display:flex; flex-direction:column;
+              align-items:center; justify-content:center; }
+  .tab .mon small { font-size:11px; font-weight:400; color:var(--mut); }
+  .tab .mon.cur { border-color:var(--acc); background:#1f3a25; }
   nav { display:flex; background:#12151b; border-top:1px solid var(--line); padding-bottom:env(safe-area-inset-bottom); }
   nav button { flex:1; background:none; border:0; color:var(--mut); padding:12px 2px 10px; font-size:12px; border-radius:0; }
   nav button.on { color:var(--acc); }
@@ -140,6 +147,17 @@
     </div>
   </section>
 
+  <!-- MONITOR -->
+  <section class="tab" id="tab-mon">
+    <h2>Mover a janela ativa do PC para…</h2>
+    <div id="monmap"></div>
+    <div class="row">
+      <button data-monnext="1" class="acc">➜ Próximo monitor</button>
+      <button data-monrefresh="1">↻ Atualizar</button>
+    </div>
+    <div class="hint">Verde = onde a janela está agora. ★ = monitor principal. Move a janela em foco no PC, com todas as abas dela.</div>
+  </section>
+
   <!-- ENERGIA -->
   <section class="tab" id="tab-power">
     <button id="lockBtn">🔒 Bloquear o PC</button>
@@ -161,6 +179,7 @@
   <button data-tab="kb"><span>⌨️</span>Teclado</button>
   <button data-tab="media"><span>🎵</span>Mídia</button>
   <button data-tab="sites"><span>🌐</span>Sites</button>
+  <button data-tab="mon"><span>🖥️</span>Monitor</button>
   <button data-tab="power"><span>⏻</span>Energia</button>
 </nav>
 <div id="toast"></div>
@@ -209,6 +228,36 @@ $('#pinInput').addEventListener('keydown', e => { if (e.key === 'Enter') doLogin
 function showTab(name) {
   document.querySelectorAll('.tab').forEach(t => t.classList.toggle('on', t.id === 'tab-' + name));
   document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === name));
+  if (name === 'mon') loadMonitors();
+}
+
+/* ---------- Monitores ---------- */
+async function loadMonitors() {
+  const r = await api('/monitors', undefined, 'GET'); if (!r) return;
+  const mons = await r.json(), box = $('#monmap');
+  box.innerHTML = '';
+  if (!mons.length) { box.textContent = 'Nenhum monitor encontrado'; return; }
+  const minX = Math.min(...mons.map(m => m.left)), minY = Math.min(...mons.map(m => m.top));
+  const maxX = Math.max(...mons.map(m => m.left + m.width)), maxY = Math.max(...mons.map(m => m.top + m.height));
+  const W = maxX - minX, H = maxY - minY;
+  const scale = Math.min(($('#tab-mon').clientWidth - 4) / W, 190 / H);
+  box.style.width = Math.round(W * scale) + 'px';
+  box.style.height = Math.round(H * scale) + 'px';
+  for (const m of mons) {
+    const b = document.createElement('button');
+    b.className = 'mon' + (m.current ? ' cur' : '');
+    b.dataset.mon = m.index;
+    b.style.left = Math.round((m.left - minX) * scale) + 'px';
+    b.style.top = Math.round((m.top - minY) * scale) + 'px';
+    b.style.width = Math.round(m.width * scale) + 'px';
+    b.style.height = Math.round(m.height * scale) + 'px';
+    b.innerHTML = m.index + (m.primary ? ' ★' : '') + '<small>' + m.width + '×' + m.height + '</small>';
+    box.appendChild(b);
+  }
+}
+async function moveMonitor(target) {
+  const ok = target ? await api('/monitor/move', { target }) : await api('/monitor/next');
+  if (ok) { toast('Janela movida'); setTimeout(loadMonitors, 300); }
 }
 
 /* ---------- Botões (com repetição ao segurar) ---------- */
@@ -217,6 +266,9 @@ function act(b) {
   else if (b.dataset.media) api('/media/' + b.dataset.media);
   else if (b.dataset.url) api('/open', { url: b.dataset.url });
   else if (b.dataset.click) api('/mouse/click', { button: b.dataset.click });
+  else if (b.dataset.mon) moveMonitor(Number(b.dataset.mon));
+  else if (b.dataset.monnext) moveMonitor(0);
+  else if (b.dataset.monrefresh) loadMonitors();
   else if (b.dataset.tab) showTab(b.classList.contains('on') && b.dataset.tab !== 'pad' ? 'pad' : b.dataset.tab);
 }
 let rep;

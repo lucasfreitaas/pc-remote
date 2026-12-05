@@ -1,6 +1,6 @@
 package com.lucas.pcremote;
 
-import com.sun.jna.Library;
+import com.sun.jna.win32.StdCallLibrary;
 import com.sun.jna.Native;
 import com.sun.jna.platform.win32.BaseTSD.ULONG_PTR;
 
@@ -10,7 +10,7 @@ import com.sun.jna.platform.win32.BaseTSD.ULONG_PTR;
  */
 public final class Win32 {
 
-    public interface User32 extends Library {
+    public interface User32 extends StdCallLibrary {
         void keybd_event(byte vk, byte scan, int flags, ULONG_PTR extra);
 
         void mouse_event(int flags, int dx, int dy, int data, ULONG_PTR extra);

@@ -6,6 +6,7 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.net.URI;
 import java.net.URISyntaxException;
+import java.util.List;
 import java.util.Map;
 
 import org.springframework.stereotype.Service;
@@ -110,6 +111,15 @@ class ControlService {
             case "lock" -> run("rundll32.exe", "user32.dll,LockWorkStation");
             default -> throw new IllegalArgumentException("Ação de energia inválida: " + action);
         }
+    }
+
+    List<Monitors.MonitorDto> monitors() {
+        return Monitors.snapshot();
+    }
+
+    /** Move a janela ativa para o monitor {@code target} (1, 2, 3...) ou para o próximo se for 0. */
+    void moveWindow(int target) {
+        Monitors.moveActiveWindow(target);
     }
 
     private void run(String... command) {

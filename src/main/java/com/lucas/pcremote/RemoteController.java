@@ -1,6 +1,7 @@
 package com.lucas.pcremote;
 
 import java.io.UncheckedIOException;
+import java.util.List;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -32,6 +33,9 @@ class RemoteController {
     }
 
     record OpenRequest(String url) {
+    }
+
+    record MonitorMoveRequest(int target) {
     }
 
     private final ControlService control;
@@ -91,6 +95,26 @@ class RemoteController {
     @PostMapping("/power/{action}")
     ResponseEntity<Void> power(@PathVariable String action) {
         control.power(action);
+        return ok();
+    }
+
+    /** Monitores conectados e em qual deles está a janela ativa do PC. */
+    @GetMapping("/monitors")
+    List<Monitors.MonitorDto> monitors() {
+        return control.monitors();
+    }
+
+    /** Move a janela ativa para o monitor informado (1, 2, 3...). */
+    @PostMapping("/monitor/move")
+    ResponseEntity<Void> moveToMonitor(@RequestBody MonitorMoveRequest r) {
+        control.moveWindow(r.target());
+        return ok();
+    }
+
+    /** Move a janela ativa para o próximo monitor (volta ao primeiro depois do último). */
+    @PostMapping("/monitor/next")
+    ResponseEntity<Void> moveToNextMonitor() {
+        control.moveWindow(0);
         return ok();
     }
 
