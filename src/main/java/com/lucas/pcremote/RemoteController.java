@@ -39,9 +39,11 @@ class RemoteController {
     }
 
     private final ControlService control;
+    private final AppLifecycle lifecycle;
 
-    RemoteController(ControlService control) {
+    RemoteController(ControlService control, AppLifecycle lifecycle) {
         this.control = control;
+        this.lifecycle = lifecycle;
     }
 
     /** Usado pela página para validar o PIN. */
@@ -115,6 +117,13 @@ class RemoteController {
     @PostMapping("/monitor/next")
     ResponseEntity<Void> moveToNextMonitor() {
         control.moveWindow(0);
+        return ok();
+    }
+
+    /** Reinicia o próprio app do controle (só quando roda pelo .jar). Volta sozinho em alguns segundos. */
+    @PostMapping("/app/restart")
+    ResponseEntity<Void> restartApp() {
+        lifecycle.restartSoon();
         return ok();
     }
 

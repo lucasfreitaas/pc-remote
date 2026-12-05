@@ -10,7 +10,8 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
-@SpringBootTest(properties = "remote.pin=4321")
+@SpringBootTest(properties = {"remote.pin=4321",
+        "remote.settings-dir=${java.io.tmpdir}/pc-remote-test-${random.uuid}"})
 @AutoConfigureMockMvc
 class RemoteAuthTest {
 

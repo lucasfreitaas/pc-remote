@@ -163,6 +163,7 @@
     <button id="lockBtn">🔒 Bloquear o PC</button>
     <button id="offBtn" class="danger">⏻ Desligar (15 s)</button>
     <button id="cancelBtn">✋ Cancelar desligamento</button>
+    <button id="restartBtn">⟳ Reiniciar o app do controle</button>
   </section>
   <!-- TOUCHPAD: sempre visível, em todas as abas -->
   <div id="pad">Arraste = mover · toque = clique<br>2 dedos: rolar · toque com 2 dedos = botão direito</div>
@@ -349,6 +350,22 @@ $('#cancelBtn').addEventListener('click', async () => { if (await api('/power/ca
 $('#offBtn').addEventListener('click', async () => {
   if (!confirm('Desligar o PC em 15 segundos?')) return;
   if (await api('/power/shutdown')) toast('Desligando em 15 s. Use "Cancelar" para desistir.');
+});
+$('#restartBtn').addEventListener('click', async () => {
+  if (!confirm('Reiniciar o app do controle no PC? Fica fora do ar por alguns segundos.')) return;
+  if (!(await api('/app/restart'))) return;
+  toast('Reiniciando…');
+  const ping = async () => {
+    try { return (await fetch('/api/ping', { headers: { 'X-Pin': pin } })).status === 204; }
+    catch (e) { return false; }
+  };
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  for (let i = 0; i < 20 && await ping(); i++) await wait(500);      // espera a cópia antiga sair
+  for (let i = 0; i < 40; i++) {                                      // espera a nova subir
+    if (await ping()) { toast('Voltou ✔'); return; }
+    await wait(1500);
+  }
+  toast('Não voltou em 1 minuto. Veja o ícone na bandeja do PC.');
 });
 </script>
 </body>
