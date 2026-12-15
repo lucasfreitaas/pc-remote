@@ -23,7 +23,7 @@ class RemoteController {
     record ClickRequest(String button) {
     }
 
-    record ScrollRequest(int amount) {
+    record ScrollRequest(int amount, int delta) {
     }
 
     record KeyRequest(String combo) {
@@ -66,7 +66,11 @@ class RemoteController {
 
     @PostMapping("/mouse/scroll")
     ResponseEntity<Void> scroll(@RequestBody ScrollRequest r) {
-        control.scroll(r.amount());
+        if (r.delta() != 0) {
+            control.scrollDelta(r.delta());
+        } else {
+            control.scroll(r.amount());
+        }
         return ok();
     }
 

@@ -56,6 +56,8 @@
   #scrollTrack.on { border-color:var(--acc); color:var(--txt); }
   .speed { display:flex; align-items:center; gap:10px; color:var(--mut); font-size:13px; }
   .speed input { flex:1; }
+  #lat { min-width:52px; text-align:right; font-variant-numeric:tabular-nums; }
+  #lat.slow { color:#e0a030; } #lat.bad { color:var(--danger); }
   #login { position:fixed; inset:0; background:var(--bg); z-index:10; display:none; flex-direction:column;
            justify-content:center; gap:14px; padding:28px; }
   #login.on { display:flex; }
@@ -192,7 +194,7 @@
     <button data-click="double">Duplo</button>
     <button data-click="right">Direito</button>
   </div>
-  <div class="speed">Velocidade <input id="speed" type="range" min="1" max="5" step="0.5" value="2.5"></div>
+  <div class="speed">Velocidade <input id="speed" type="range" min="1" max="5" step="0.5" value="2.5"><span id="lat" title="Tempo de resposta do PC">– ms</span></div>
 </main>
 
 <nav>
@@ -217,6 +219,7 @@ function toast(msg) {
 
 async function api(path, body, method = 'POST') {
   let r;
+  const t0 = performance.now();
   try {
     r = await fetch('/api' + path, {
       method,
@@ -224,11 +227,24 @@ async function api(path, body, method = 'POST') {
       body: body === undefined ? undefined : JSON.stringify(body)
     });
   } catch (e) { toast('Sem conexão com o PC'); return null; }
+  if (path.startsWith('/mouse/')) trackLatency(performance.now() - t0);
   if (r.status === 401) { showLogin('PIN incorreto'); return null; }
   if (r.status === 429) { showLogin('Muitas tentativas. Aguarde 1 minuto.'); return null; }
   if (r.status === 403) { toast('Acesso negado (fora da rede local)'); return null; }
   if (!r.ok) { toast((await r.text()) || 'Erro'); return null; }
   return r;
+}
+
+/* ---------- Latência (mostra se o lag é da rede ou não) ---------- */
+let lat = 0, latShown = 0;
+function trackLatency(ms) {
+  lat = lat ? lat * 0.8 + ms * 0.2 : ms;
+  const now = performance.now();
+  if (now - latShown < 500) return;
+  latShown = now;
+  const el = $('#lat');
+  el.textContent = Math.round(lat) + ' ms';
+  el.className = lat > 150 ? 'bad' : lat > 60 ? 'slow' : '';
 }
 
 /* ---------- Login ---------- */
@@ -367,16 +383,25 @@ strip.addEventListener('touchend', e => {
 }, { passive: false });
 strip.addEventListener('touchcancel', () => { stopGlide(); strip.classList.remove('on'); });
 
+// Movimento e rolagem têm filas separadas: uma não espera a resposta da outra.
+const WHEEL_PER_PX = 4;                  // 120 unidades = 1 clique da roda ≈ 30 px de arrasto
+let inflightScroll = false;
 setInterval(async () => {
   if (inflight) return;
-  const dx = Math.trunc(accX), dy = Math.trunc(accY), sc = Math.trunc(accScroll / 30);
-  if (!dx && !dy && !sc) return;
+  const dx = Math.trunc(accX), dy = Math.trunc(accY);
+  if (!dx && !dy) return;
   inflight = true;
-  try {
-    if (dx || dy) { accX -= dx; accY -= dy; await api('/mouse/move', { dx, dy }); }
-    if (sc) { accScroll -= sc * 30; await api('/mouse/scroll', { amount: sc }); }
-  } finally { inflight = false; }
-}, 25);
+  try { accX -= dx; accY -= dy; await api('/mouse/move', { dx, dy }); }
+  finally { inflight = false; }
+}, 16);
+setInterval(async () => {
+  if (inflightScroll) return;
+  const delta = Math.trunc(accScroll * WHEEL_PER_PX);
+  if (Math.abs(delta) < 4) return;
+  inflightScroll = true;
+  try { accScroll -= delta / WHEEL_PER_PX; await api('/mouse/scroll', { delta }); }
+  finally { inflightScroll = false; }
+}, 16);
 
 /* ---------- Teclado / buscas ---------- */
 function sendText(enter) {

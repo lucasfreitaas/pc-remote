@@ -19,6 +19,10 @@ class ControlService {
     private static final int MAX_TEXT = 500;
     private static final int SHUTDOWN_DELAY_SECONDS = 15;
 
+    /** Rolagem sai em pedaços pequenos e regulares (ver {@link ScrollSmoother}). */
+    private final ScrollSmoother scroller =
+            new ScrollSmoother(step -> Win32.mouse(Win32.MOUSEEVENTF_WHEEL, 0, 0, -step));
+
     // Códigos virtuais das teclas de mídia do Windows.
     private static final Map<String, Integer> MEDIA = Map.of(
             "mute", 0xAD,
@@ -56,9 +60,16 @@ class ControlService {
 
     /** amount positivo rola para baixo, negativo para cima (em "cliques" da roda). */
     void scroll(int amount) {
-        int a = Math.max(-MAX_SCROLL, Math.min(MAX_SCROLL, amount));
-        if (a != 0) {
-            Win32.mouse(Win32.MOUSEEVENTF_WHEEL, 0, 0, -a * 120);
+        scrollDelta(amount * 120);
+    }
+
+    /** Rolagem fina: 120 = um clique da roda; positivo rola para baixo. */
+    void scrollDelta(int delta) {
+        Win32.requireWindows();
+        int limit = MAX_SCROLL * 120;
+        int d = Math.max(-limit, Math.min(limit, delta));
+        if (d != 0) {
+            scroller.add(d);
         }
     }
 
